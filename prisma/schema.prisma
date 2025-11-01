@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  name          String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  testCalls     TestCall[]
+  testScenarios TestScenario[]
+
+  @@map("users_prisma")
+}
+
+model TestScenario {
+  id          String     @id @default(uuid())
+  name        String
+  description String?
+  prompt      String
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  testCalls   TestCall[]
+
+  @@index([userId])
+  @@map("test_scenarios")
+}
+
+model TestCall {
+  id             String        @id @default(uuid())
+  phoneNumber    String
+  status         CallStatus    @default(SCHEDULED)
+  scheduledAt    DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  duration       Int?
+  recordingUrl   String?
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenarioId     String
+  scenario       TestScenario  @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  callResult     CallResult?
+  aiConfig       Json?
+
+  @@index([userId])
+  @@index([scenarioId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@map("test_calls")
+}
+
+model CallResult {
+  id                String   @id @default(uuid())
+  testCallId        String   @unique
+  testCall          TestCall @relation(fields: [testCallId], references: [id], onDelete: Cascade)
+  success           Boolean
+  transcription     String?
+  sentiment         String?
+  keyPhrases        String[]
+  errorMessage      String?
+  aiResponseTime    Int?
+  conversationTurns Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([testCallId])
+  @@map("call_results")
+}
+
+enum CallStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  CANCELLED
+}
